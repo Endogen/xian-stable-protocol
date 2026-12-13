@@ -14,7 +14,7 @@
       "name": "con_stable_token",
       "role": "stable_token",
       "path": "contracts/con_stable_token.s.py",
-      "sha256": "0c69aa13ace207e19488305d792b7e301464e0c4a5add08ec63360cc8231bef9",
+      "sha256": "9faa4fbbbc5a556c08087a0bb20137ceb0db9861b2aa1276dcbccc04b6840e0a",
       "deploy_order": 10,
       "default_chi": 40000
     },
@@ -30,7 +30,7 @@
       "name": "con_savings",
       "role": "savings",
       "path": "contracts/con_savings.s.py",
-      "sha256": "a2bfc8055b916dd848f16d6a7ad66e00b9f1dc32ff0f56cf0c2565f7a1bcdaea",
+      "sha256": "1e9250cdb3f1bb90d04f91bf0feb65f97ddad04e8514b32bb26b511f13d9666b",
       "deploy_order": 30,
       "default_chi": 40000
     },

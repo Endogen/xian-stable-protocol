@@ -90,8 +90,8 @@ The protocol keeps the original high-level model:
 
 Token and savings-share destinations that are 64-character hexadecimal account
 keys must use lowercase. Transfers, minting, approvals and authority changes
-reject uppercase or mixed-case keys before changing balances; named contract
-destinations retain their exact spelling.
+reject uppercase letters or surrounding whitespace in keys before changing
+balances. Named contract destinations retain their exact spelling.
 
 Collateral and PSM reserve deposits must transfer exactly the requested amount
 into protocol custody. The contracts verify the balance increase before

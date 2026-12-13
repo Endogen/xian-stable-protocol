@@ -111,10 +111,11 @@ def seed(
 
 def require_account(account: str):
     assert isinstance(account, str) and account != "", "Account must be non-empty."
-    if len(account) != 64 or account == account.lower():
+    key = account.strip()
+    if len(key) != 64 or account == key.lower():
         return
-    for character in account.lower():
-        if character not in "0123456789abcdef":
+    for character in key:
+        if character not in "0123456789abcdefABCDEF":
             return
     assert False, "Account key must use canonical lowercase hex."
 

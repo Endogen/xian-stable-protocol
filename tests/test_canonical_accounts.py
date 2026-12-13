@@ -7,7 +7,7 @@ LOWER = "ab" * 32
 UPPER = LOWER.upper()
 
 
-@pytest.mark.parametrize("target", [UPPER, "aB" * 32])
+@pytest.mark.parametrize("target", [UPPER, "aB" * 32, " " + LOWER, LOWER + "\n"])
 @pytest.mark.parametrize("operation", ["transfer", "transfer_from", "mint", "approve"])
 def test_stable_token_rejects_noncanonical_account_without_moving_value(
     protocol, operation, target
@@ -33,10 +33,11 @@ def test_stable_token_rejects_noncanonical_account_without_moving_value(
 
 
 @pytest.mark.parametrize("operation", ["transfer", "transfer_from", "approve"])
-def test_savings_shares_reject_noncanonical_destination(protocol, operation):
+@pytest.mark.parametrize("target", [UPPER, " " + LOWER, LOWER + "\n"])
+def test_savings_shares_reject_noncanonical_destination(protocol, operation, target):
     protocol.seed_saver(amount=20, account="alice")
     protocol.savings.approve(amount=20, to="bob", signer="alice")
-    arguments = {"amount": 5, "to": UPPER}
+    arguments = {"amount": 5, "to": target}
     signer = "alice"
     if operation == "transfer_from":
         signer = "bob"
@@ -46,7 +47,7 @@ def test_savings_shares_reject_noncanonical_destination(protocol, operation):
         getattr(protocol.savings, operation)(**arguments, signer=signer)
 
     assert protocol.savings.balance_of(address="alice") == 20
-    assert protocol.savings.balance_of(address=UPPER) == 0
+    assert protocol.savings.balance_of(address=target) == 0
     assert protocol.savings.total_supply() == 20
 
 
