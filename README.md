@@ -122,7 +122,10 @@ snapshot and runs for another `auction_duration_seconds`.
 The savings vault prices shares with a small virtual share/asset offset
 (ERC-4626 style), so direct donations cannot inflate the share price against
 the next depositor and the first depositor cannot claim assets that arrived
-before any deposit. Vault fee income and swept surplus go to `con_savings`
+before any deposit. Deposit and redemption previews use exact integer units
+and round down once at 30 decimal places. A first deposit into an empty vault
+mints one share per asset, including the smallest fixed-decimal unit.
+Vault fee income and swept surplus go to `con_savings`
 only while it has depositors; otherwise they go to the treasury (or the
 governor). `set_savings_contract` accepts only contracts that export
 `total_supply`.

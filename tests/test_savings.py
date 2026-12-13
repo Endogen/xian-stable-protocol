@@ -31,7 +31,7 @@ def test_savings_share_price_rises_when_rewards_arrive(protocol):
 def test_donation_cannot_inflate_shares_against_the_next_depositor(protocol):
     from xian_runtime_types.decimal import ContractingDecimal
 
-    # The smallest deposit that still mints a share under the virtual offset.
+    # Deposit much less than the virtual offset before the donation.
     tiny = ContractingDecimal("0.000000000000000001")
     protocol.stable_token.mint(amount=1001, to="alice", signer="governor")
     protocol.stable_token.mint(amount=1500, to="bob", signer="governor")
@@ -81,3 +81,27 @@ def test_deposit_rejects_assets_that_round_to_zero_shares(protocol):
     assert protocol.savings.balance_of(address="bob") == 0
     assert protocol.savings.total_assets() == 2
     assert protocol.savings.total_supply() == 1
+
+
+@pytest.mark.parametrize(
+    "amount",
+    [
+        "0.000000000000000000000000000001",
+        "0.0000000000000000015",
+        "10000000000000000000000000000000.125",
+        "9" * 61 + "." + "9" * 30,
+    ],
+)
+def test_empty_savings_vault_round_trips_exact_assets(protocol, amount):
+    from xian_runtime_types.decimal import ContractingDecimal
+
+    assets = ContractingDecimal(amount)
+    protocol.stable_token.mint(amount=assets, to="alice", signer="governor")
+    protocol.stable_token.approve(amount=assets, to="con_savings", signer="alice")
+
+    shares = protocol.savings.deposit(assets=assets, signer="alice")
+    assert shares == assets
+    assert protocol.savings.share_price() == 1
+    assert protocol.savings.withdraw(shares=shares, signer="alice") == assets
+    assert protocol.savings.total_assets() == 0
+    assert protocol.savings.total_supply() == 0

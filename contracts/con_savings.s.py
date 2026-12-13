@@ -2,8 +2,8 @@
 # at one asset per share and absorb assets that arrive without a depositor, so a
 # donation cannot inflate the share price against the next depositor and the
 # first depositor cannot claim assets held before any deposit.
-VIRTUAL_SHARES = decimal("0.000000000001")
-VIRTUAL_ASSETS = decimal("0.000000000001")
+DECIMAL_SCALE = 10**30
+VIRTUAL_UNITS = 10**18  # 10**-12 assets and shares, expressed in 10**-30 units
 
 balances = Hash(default_value=0)
 approvals = Hash(default_value=0)
@@ -186,11 +186,25 @@ def allowance(owner: str, spender: str):
     return approvals[owner, spender]
 
 
+def scaled_units(value: Any):
+    # Scale the integer and fractional parts separately to avoid decimal overflow.
+    whole = int(value)
+    return whole * DECIMAL_SCALE + int((value - whole) * DECIMAL_SCALE)
+
+
+def adjusted_units(value: Any):
+    return scaled_units(value) + VIRTUAL_UNITS
+
+
+def convert(amount: Any, numerator: Any, denominator: Any):
+    # Keep the intermediate product exact and round down only once.
+    units = mul_div_floor(scaled_units(amount), adjusted_units(numerator), adjusted_units(denominator))
+    return units / DECIMAL_SCALE
+
+
 @export
 def share_price():
-    return (current_total_assets() + VIRTUAL_ASSETS) / (
-        current_share_supply() + VIRTUAL_SHARES
-    )
+    return adjusted_units(current_total_assets()) / adjusted_units(current_share_supply())
 
 
 @export
@@ -198,11 +212,7 @@ def preview_deposit(assets: Any):
     assert isinstance(assets, (int, decimal)), "assets must be numeric."
     assert assets > 0, "assets must be positive."
 
-    return (
-        assets
-        * (current_share_supply() + VIRTUAL_SHARES)
-        / (current_total_assets() + VIRTUAL_ASSETS)
-    )
+    return convert(assets, current_share_supply(), current_total_assets())
 
 
 @export
@@ -212,11 +222,7 @@ def preview_redeem(shares: Any):
 
     supply = current_share_supply()
     assert supply > 0, "No shares exist."
-    return (
-        shares
-        * (current_total_assets() + VIRTUAL_ASSETS)
-        / (supply + VIRTUAL_SHARES)
-    )
+    return convert(shares, current_total_assets(), supply)
 
 
 @export

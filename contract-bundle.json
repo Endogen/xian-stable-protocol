@@ -30,7 +30,7 @@
       "name": "con_savings",
       "role": "savings",
       "path": "contracts/con_savings.s.py",
-      "sha256": "ca4cbc08a8225fea50860c2bdf513a957c9323a373c406efd1528a7f3415fe73",
+      "sha256": "a2bfc8055b916dd848f16d6a7ad66e00b9f1dc32ff0f56cf0c2565f7a1bcdaea",
       "deploy_order": 30,
       "default_chi": 40000
     },
