@@ -97,6 +97,10 @@ Collateral and PSM reserve deposits must transfer exactly the requested amount
 into protocol custody. The contracts verify the balance increase before
 crediting collateral or minting stable tokens. Fee-on-transfer and no-op tokens
 are rejected atomically rather than creating debt against unreceived assets.
+Reserve payouts, including fees, and collateral releases must debit custody
+and credit the recipient by exactly the quoted amount. If either balance
+differs, the whole transaction reverts. A fully repaid vault can be closed
+after all collateral has been withdrawn.
 
 But the contracts are intentionally **not** a literal port. They were
 redesigned for current Xian / Contracting patterns:

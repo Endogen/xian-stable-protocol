@@ -125,6 +125,21 @@ def reserve_balance():
     return reserve_token().balance_of(address=ctx.this)
 
 
+def send_reserve(amount: Any, recipient: str):
+    token = reserve_token()
+    before = reserve_balance()
+    received_before = token.balance_of(address=recipient)
+    token.transfer(amount=amount, to=recipient)
+    assert reserve_balance() == before - amount, "PSM requires an exact reserve transfer."
+    assert token.balance_of(address=recipient) == received_before + amount, "PSM requires an exact reserve transfer."
+
+
+def distribute_fee(fee: Any):
+    destination = fee_destination()
+    if fee > 0 and destination != ctx.this:
+        send_reserve(fee, destination)
+
+
 @export
 def governor_of():
     return governor.get()
@@ -234,10 +249,7 @@ def mint_stable(reserve_amount: Any):
     )
     assert reserve_balance() == reserve_before + quote["reserve_in"], "PSM requires an exact reserve transfer."
 
-    destination = fee_destination()
-    if quote["fee"] > 0 and destination != ctx.this:
-        reserve_token().transfer(amount=quote["fee"], to=destination)
-
+    distribute_fee(quote["fee"])
     stable_token().mint(amount=quote["stable_out"], to=ctx.caller)
 
     MintedEvent(
@@ -265,11 +277,8 @@ def redeem_stable(stable_amount: Any):
     )
     stable_token().burn(amount=quote["stable_in"])
 
-    reserve_token().transfer(amount=quote["reserve_out"], to=ctx.caller)
-
-    destination = fee_destination()
-    if quote["fee"] > 0 and destination != ctx.this:
-        reserve_token().transfer(amount=quote["fee"], to=destination)
+    send_reserve(quote["reserve_out"], ctx.caller)
+    distribute_fee(quote["fee"])
 
     RedeemedEvent(
         {

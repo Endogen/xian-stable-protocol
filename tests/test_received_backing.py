@@ -28,8 +28,9 @@ def approve(amount: decimal, to: str):
 @export
 def transfer(amount: decimal, to: str):
     assert amount > 0 and balances[ctx.caller] >= amount
-    balances[ctx.caller] -= amount
-    balances[to] += amount
+    fee = amount * fee_bps.get() / 10000
+    balances[ctx.caller] -= amount - min(0, fee)
+    balances[to] += amount - max(0, fee)
 
 @export
 def transfer_from(amount: decimal, to: str, main_account: str):
@@ -47,11 +48,8 @@ def taxed_token(protocol):
     return protocol.client.get_contract_proxy("con_taxed")
 
 
-@pytest.mark.parametrize("fee_bps", [5000, 10000])
-@pytest.mark.parametrize("existing_reserves", [0, 200])
-def test_psm_cannot_mint_against_reserves_it_did_not_receive(
-    protocol, taxed_token, fee_bps, existing_reserves
-):
+@pytest.fixture
+def taxed_psm(protocol, taxed_token):
     source = (Path(__file__).absolute().parents[1] / "contracts" / "con_psm.s.py").read_text()
     protocol.client.submit(
         source,
@@ -64,17 +62,41 @@ def test_psm_cannot_mint_against_reserves_it_did_not_receive(
     )
     psm = protocol.client.get_contract_proxy("con_tax_psm")
     protocol.stable_token.set_controller(account="con_tax_psm", enabled=True, signer="governor")
+    return psm
+
+
+@pytest.mark.parametrize("fee_bps", [5000, 10000])
+@pytest.mark.parametrize("existing_reserves", [0, 200])
+def test_psm_cannot_mint_against_reserves_it_did_not_receive(
+    protocol, taxed_token, taxed_psm, fee_bps, existing_reserves
+):
     if existing_reserves:
         taxed_token.transfer(amount=existing_reserves, to="con_tax_psm", signer="alice")
     taxed_token.set_fee(value=fee_bps, signer="sys")
     taxed_token.approve(amount=100, to="con_tax_psm", signer="alice")
 
     with pytest.raises(AssertionError, match="exact reserve transfer"):
-        psm.mint_stable(reserve_amount=100, signer="alice")
+        taxed_psm.mint_stable(reserve_amount=100, signer="alice")
 
     assert protocol.stable_token.total_supply_of() == 0
     assert taxed_token.balance_of(address="con_tax_psm") == existing_reserves
     assert taxed_token.balance_of(address="alice") == 1000 - existing_reserves
+
+
+@pytest.mark.parametrize("fee_bps", [5000, -5000], ids=["short-credit", "extra-debit"])
+def test_psm_must_not_burn_stable_for_inexact_reserve_payment(
+    protocol, taxed_token, taxed_psm, fee_bps
+):
+    taxed_token.approve(amount=100, to="con_tax_psm", signer="alice")
+    taxed_psm.mint_stable(reserve_amount=100, signer="alice")
+    protocol.stable_token.approve(amount=50, to="con_tax_psm", signer="alice")
+    taxed_token.set_fee(value=fee_bps, signer="sys")
+    with pytest.raises(AssertionError, match="exact reserve transfer"):
+        taxed_psm.redeem_stable(stable_amount=50, signer="alice")
+    assert protocol.stable_token.balance_of(address="alice") == 100
+    assert protocol.stable_token.total_supply_of() == 100
+    assert taxed_token.balance_of(address="alice") == 900
+    assert taxed_token.balance_of(address="con_tax_psm") == 100
 
 
 @pytest.fixture
@@ -91,6 +113,29 @@ def taxed_vault_type(protocol, taxed_token):
         auction_duration_seconds=86400,
         signer="governor",
     )
+
+
+@pytest.mark.parametrize(
+    "action,fee_bps", [("withdraw", 5000), ("close", 5000), ("withdraw", -5000)]
+)
+def test_cannot_release_collateral_for_partial_payment(
+    protocol, taxed_token, taxed_vault_type, action, fee_bps
+):
+    taxed_token.approve(amount=100, to="con_vaults", signer="alice")
+    vault_id = protocol.vaults.create_vault(
+        vault_type_id=taxed_vault_type, collateral_amount=100, debt_amount=100, signer="alice"
+    )
+    protocol.stable_token.approve(amount=100, to="con_vaults", signer="alice")
+    taxed_token.set_fee(value=fee_bps, signer="sys")
+    with pytest.raises(AssertionError, match="exact collateral transfer"):
+        if action == "withdraw":
+            protocol.vaults.withdraw_collateral(vault_id=vault_id, amount=10, signer="alice")
+        else:
+            protocol.vaults.close_vault(vault_id=vault_id, signer="alice")
+    assert protocol.vaults.get_vault(vault_id=vault_id)["collateral_amount"] == 100
+    assert protocol.stable_token.balance_of(address="alice") == 100
+    assert taxed_token.balance_of(address="con_vaults") == 100
+    assert taxed_token.balance_of(address="alice") == 900
 
 
 @pytest.mark.parametrize("fee_bps", [5000, 10000])

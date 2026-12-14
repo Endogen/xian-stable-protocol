@@ -297,6 +297,15 @@ def receive_collateral(vault_type_id: int, amount: Any):
     assert token.balance_of(address=ctx.this) == balance_before + amount, "Vault requires an exact collateral transfer."
 
 
+def send_collateral(vault_type_id: int, amount: Any, recipient: str):
+    token = collateral_contract(vault_type_id)
+    before = token.balance_of(address=ctx.this)
+    received_before = token.balance_of(address=recipient)
+    token.transfer(amount=amount, to=recipient)
+    assert token.balance_of(address=ctx.this) == before - amount, "Vault requires an exact collateral transfer."
+    assert token.balance_of(address=recipient) == received_before + amount, "Vault requires an exact collateral transfer."
+
+
 def current_oracle_price(vault_type_id: int):
     return oracle().get_price(asset=vault_type_value(vault_type_id, "oracle_key"))
 
@@ -1325,7 +1334,7 @@ def withdraw_collateral(vault_id: int, amount: Any):
         assert collateralization_bps_for(vault_type_id_of(vault_id), new_collateral, debt) >= required_min_ratio(vault_type_id_of(vault_id)), "Withdrawal would undercollateralize the vault."
 
     vaults[vault_id, "collateral_amount"] = new_collateral
-    collateral_contract(vault_type_id_of(vault_id)).transfer(amount=amount, to=ctx.caller)
+    send_collateral(vault_type_id_of(vault_id), amount, ctx.caller)
 
     CollateralChangedEvent(
         {
@@ -1417,7 +1426,8 @@ def close_vault(vault_id: int):
     collateral_amount = vault_collateral(vault_id)
     vaults[vault_id, "collateral_amount"] = 0
     close_vault_record(vault_id)
-    collateral_contract(vault_type_id_of(vault_id)).transfer(amount=collateral_amount, to=ctx.caller)
+    if collateral_amount > 0:
+        send_collateral(vault_type_id_of(vault_id), collateral_amount, ctx.caller)
 
     VaultClosedEvent(
         {
@@ -1475,7 +1485,7 @@ def liquidate(vault_id: int, repay_amount: Any = None):
     )
     repayment = apply_live_repayment(vault_id, repay_amount, rate)
     vaults[vault_id, "collateral_amount"] = vault_collateral(vault_id) - collateral_paid
-    collateral_contract(vault_type_id).transfer(amount=collateral_paid, to=ctx.caller)
+    send_collateral(vault_type_id, collateral_paid, ctx.caller)
 
     remaining_debt = vault_live_debt(vault_id, rate)
     if remaining_debt == 0:
@@ -1483,10 +1493,7 @@ def liquidate(vault_id: int, repay_amount: Any = None):
         vaults[vault_id, "collateral_amount"] = 0
         close_vault_record(vault_id)
         if remaining_collateral > 0:
-            collateral_contract(vault_type_id).transfer(
-                amount=remaining_collateral,
-                to=vault_owner_of(vault_id),
-            )
+            send_collateral(vault_type_id, remaining_collateral, vault_owner_of(vault_id))
     else:
         assert remaining_debt >= vault_type_value(vault_type_id, "min_debt", 0), "remaining debt would fall below min_debt."
         assert collateralization_bps_for(vault_type_id, vault_collateral(vault_id), remaining_debt) >= required_min_ratio(vault_type_id), "liquidation did not restore safety."
@@ -1660,10 +1667,7 @@ def cure_auction(vault_id: int, repay_amount: Any = 0):
         vaults[vault_id, "collateral_amount"] = 0
         close_vault_record(vault_id)
         if remaining_collateral > 0:
-            collateral_contract(vault_type_id_of(vault_id)).transfer(
-                amount=remaining_collateral,
-                to=ctx.caller,
-            )
+            send_collateral(vault_type_id_of(vault_id), remaining_collateral, ctx.caller)
         AuctionCancelledEvent(
             {
                 "vault_id": vault_id,
@@ -1754,7 +1758,7 @@ def settle_auction(vault_id: int):
     vaults[vault_id, "auction_settled_at"] = current_time()
     vaults[vault_id, "collateral_amount"] = 0
     close_vault_record(vault_id)
-    collateral_contract(vault_type_id).transfer(amount=collateral_amount, to=winner)
+    send_collateral(vault_type_id, collateral_amount, winner)
 
     AuctionSettledEvent(
         {

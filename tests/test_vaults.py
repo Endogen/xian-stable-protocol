@@ -101,6 +101,18 @@ def test_savings_contract_must_expose_share_supply(protocol):
     protocol.vaults.set_savings_contract(target_contract="con_savings", signer="governor")
 
 
+def test_close_after_full_repayment_and_withdrawal(protocol):
+    vault_id = protocol.vaults.create_vault(
+        vault_type_id=protocol.vault_type_id, collateral_amount=100, debt_amount=100, signer="alice"
+    )
+    protocol.stable_token.approve(amount=100, to="con_vaults", signer="alice")
+    protocol.vaults.repay(vault_id=vault_id, amount=100, signer="alice")
+    protocol.vaults.withdraw_collateral(vault_id=vault_id, amount=100, signer="alice")
+    assert protocol.vaults.close_vault(vault_id=vault_id, signer="alice") == 0
+    assert protocol.vaults.get_vault(vault_id=vault_id)["open"] is False
+    assert protocol.collateral_token.balance_of(address="alice") == 1000
+
+
 def test_withdraw_collateral_rejects_unsafe_state(protocol):
     vault_id = protocol.vaults.create_vault(
         vault_type_id=protocol.vault_type_id,
