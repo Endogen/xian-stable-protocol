@@ -17,7 +17,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-contracting
-          ref: 3d79db92fc9b0b318b332664e94e84700df02088
+          ref: 2de5ad8e76eeba06526b7cdc9c60eb30d76ac3ad
           path: xian-contracting
 
       - name: Use matching xian-contracting feature branch when available
@@ -45,14 +45,14 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-cli
-          ref: d2d0e6a782c446651d4624100afd81bf118f8802
+          ref: 1e132d918a681d32f5cffe9ed8f6e7e6deaad9f4
           path: xian-cli
 
       - name: Check out xian-abci
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-abci
-          ref: 748d06435f7ddf14791d3f9a6e7b8a49188c26cc
+          ref: 3dfe09f838d0e0f2f7db4ab6373349efa3bebdd6
           path: xian-abci
 
       - name: Check out xian-meta
@@ -66,7 +66,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: ${{ github.repository_owner }}/xian-py
-          ref: 2490ec10f7f060f507ad1ea2966395884fb61267
+          ref: a3cd75ae277d3e058b7621638f874da5d0b58210
           path: xian-py
 
       - uses: astral-sh/setup-uv@v7
